@@ -7,7 +7,7 @@ resources:
   - cilium.yaml
   - cnpg.yaml
   - envoy-gateway.yaml
-  - immich.yaml
+  - immich-oci.yaml
   - metallb.yaml
   - metrics-server.yaml
   - nfs-subdir.yaml
