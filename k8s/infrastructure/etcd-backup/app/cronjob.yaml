@@ -1,6 +1,6 @@
 ---
 # Takes an etcd snapshot every 6 hours and uploads it to the SeaweedFS
-# "velero" bucket (s3://velero/etcd/). Snapshots older than 7 days are deleted.
+# "etcd" bucket (s3://etcd/). Snapshots older than 7 days are deleted.
 # The talosconfig has only the os:etcd:backup role. It expires 2027-11-16.
 # Rotate it with: talosctl -n <cp-ip> config new --roles=os:etcd:backup etcd-backup
 apiVersion: batch/v1
@@ -66,15 +66,15 @@ spec:
                   TS=$(date -u +%Y%m%dT%H%M%SZ)
                   FILE="etcd-${TS}.snapshot"
                   mv /snapshots/etcd.snapshot "/snapshots/${FILE}"
-                  aws s3 cp --no-progress "/snapshots/${FILE}" "s3://velero/etcd/${FILE}" --endpoint-url "${S3_ENDPOINT}"
+                  aws s3 cp --no-progress "/snapshots/${FILE}" "s3://etcd/${FILE}" --endpoint-url "${S3_ENDPOINT}"
                   CUTOFF=$(date -u -d '7 days ago' +%Y-%m-%d)
-                  aws s3 ls "s3://velero/etcd/" --endpoint-url "${S3_ENDPOINT}" | while read -r d t size key; do
+                  aws s3 ls "s3://etcd/" --endpoint-url "${S3_ENDPOINT}" | while read -r d t size key; do
                     if [ -n "${key}" ] && [ "${d}" \< "${CUTOFF}" ]; then
                       echo "deleting old snapshot ${key}"
-                      aws s3 rm "s3://velero/etcd/${key}" --endpoint-url "${S3_ENDPOINT}"
+                      aws s3 rm "s3://etcd/${key}" --endpoint-url "${S3_ENDPOINT}"
                     fi
                   done
-                  aws s3 ls "s3://velero/etcd/" --endpoint-url "${S3_ENDPOINT}"
+                  aws s3 ls "s3://etcd/" --endpoint-url "${S3_ENDPOINT}"
               env:
                 - name: S3_ENDPOINT
                   value: http://192.168.1.231:30304
