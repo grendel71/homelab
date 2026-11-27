@@ -103,14 +103,20 @@ Check state with `flux get kustomizations` and `flux get helmreleases -A`.
 
 - **CloudNativePG** runs PostgreSQL clusters for stateful apps. Each app has its own CNPG cluster in the app namespace.
 
+## Immich
+
+- Immich `v3.2.0` from chart `0.13.4`. The chart comes from the OCI `HelmRepository` `immich-oci` (`oci://ghcr.io/immich-app/immich-charts`). The old HTTP repo stops at 0.12.0.
+- Database: CNPG cluster `immich-postgres` on `cloudnative-vectorchord:16.10-0.5.3` (VectorChord, `vchord.so`). Immich v3 dropped pgvecto.rs. The `machine-learning` cache needs `type: persistentVolumeClaim` next to `existingClaim` (the chart defaults it to `emptyDir`).
+- Database migrations in v3 are one-way. Pre-upgrade dumps were taken on 2026-11-27 (kept on the admin workstation, not in the cluster).
+
 ## Backups
 
-Two automated backups run. Both write to the **same S3 bucket**, `velero`, on **SeaweedFS** at `http://192.168.1.231:30304`. This is **not** the Ceph object store. The Ceph admin keys and `scripts/s3-env.sh` do not work there. SeaweedFS has its own users. The backup storage host has the same IP as the NFS server. The backups are not off-site.
+Two automated backups run. They write to **separate S3 buckets**, `velero` (Velero) and `etcd` (etcd snapshots), on **SeaweedFS** at `http://192.168.1.231:30304`. This is **not** the Ceph object store. The Ceph admin keys and `scripts/s3-env.sh` do not work there. SeaweedFS has its own users. The backup storage host has the same IP as the NFS server. The backups are not off-site.
 
 | Backup | What it covers | Schedule | Bucket path | Retention |
 |---|---|---|---|---|
 | Velero `apps-daily` | Kubernetes objects and Ceph volume data of opted-in namespaces | Daily 02:00 `America/New_York` | `backups/` (metadata), `kopia/` (volume data) | 7 days (`ttl: 168h`) |
-| `etcd-snapshot` CronJob | etcd database | Every 6 hours at `:15` `America/New_York` | `etcd/etcd-<UTC timestamp>.snapshot` | 7 days (script deletes older objects) |
+| `etcd-snapshot` CronJob | etcd database | Every 6 hours at `:15` `America/New_York` | `s3://etcd/etcd-<UTC timestamp>.snapshot` (bucket `etcd`) | 7 days (script deletes older objects) |
 
 ### Velero
 
@@ -147,9 +153,9 @@ shred -u /tmp/etcd-backup
 ```
 
 - `talosctl config new` fails with "not supported with multiple nodes" unless you pass a single `-n <ip>`.
-- The S3 credentials Secret `etcd-backup-s3` is a copy of Velero's `credentials-sw`. Update both if the S3 keys change.
+- The S3 credentials Secret `etcd-backup-s3` is a copy of Velero's `credentials-sw`. Update both if the S3 keys change. Keep etcd snapshots out of the `velero` bucket: Velero 1.19 marks the BSL `Unavailable` if the bucket has unknown top-level directories, and all backups then fail with `FailedValidation`.
 - Run one now: `kubectl -n backup create job --from=cronjob/etcd-snapshot etcd-snapshot-manual`. Delete the Job after.
-- **Restore is manual and destructive.** Download a snapshot from `s3://velero/etcd/` and follow the Talos disaster recovery procedure (`talosctl bootstrap --recover-from=<file>`). It has not been tested.
+- **Restore is manual and destructive.** Download a snapshot from `s3://etcd/` and follow the Talos disaster recovery procedure (`talosctl bootstrap --recover-from=<file>`). It has not been tested.
 
 ### Reading the backup bucket
 
