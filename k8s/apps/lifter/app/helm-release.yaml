@@ -12,6 +12,39 @@ spec:
     controllers:
       api:
         strategy: Recreate
+        initContainers:
+          # Applies Alembic migrations before the API starts. Safe to re-run.
+          # Needs an api image that contains api.migrate (CI epoch tag after
+          # the bodyweight change).
+          migrate:
+            image:
+              repository: bhcr8192.duckdns.org/lifter-api
+              tag: "1796404879" # {"$imagepolicy": "lifter:lifter-api-policy:tag"}
+            command: ["python", "-m", "api.migrate"]
+            env:
+              - name: PG_USER
+                valueFrom:
+                  secretKeyRef:
+                    name: lifter-db-secret
+                    key: username
+              - name: PG_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: lifter-db-secret
+                    key: password
+              - name: PG_HOST
+                value: lifter-db-rw
+              - name: PG_PORT
+                value: "5432"
+              - name: PG_DB_NAME
+                value: lifter
+              - name: PRIVKEY
+                valueFrom:
+                  secretKeyRef:
+                    name: lifter-app-secret
+                    key: privkey
+              - name: MAX_INVITE_HOURS
+                value: "168"
         containers:
           app:
             image:
