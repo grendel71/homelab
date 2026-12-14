@@ -16,27 +16,27 @@ data:
     # Metrics server
     metrics: 0.0.0.0:2000
 
-    # Ingress rules - route traffic to Traefik external
+    # Ingress rules - allow only these public services through Envoy external
     ingress:
-      # Route *.grendel71.net subdomains to Traefik external gateway
-      - hostname: "*.grendel71.net"
+      - hostname: "jellyfin.grendel71.net"
         service: https://192.168.1.67:443
         originRequest:
-          noTLSVerify: true
+          originServerName: jellyfin.grendel71.net
 
-      # Route base domain
-      - hostname: "grendel71.net"
+      - hostname: "ak.grendel71.net"
         service: https://192.168.1.67:443
         originRequest:
-          noTLSVerify: true
-      - hostname: "*.ex.nx8192.win"
+          originServerName: ak.grendel71.net
+
+      - hostname: "lifter.grendel71.net"
         service: https://192.168.1.67:443
         originRequest:
-          noTLSVerify: true
-      
-      - hostname: "nx8192.win"
+          originServerName: lifter.grendel71.net
+
+      - hostname: "me.grendel71.net"
         service: https://192.168.1.67:443
         originRequest:
-          noTLSVerify: true
+          originServerName: me.grendel71.net
+
       # Catch-all (required)
       - service: http_status:404
