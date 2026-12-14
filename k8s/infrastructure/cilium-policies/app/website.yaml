@@ -3,20 +3,19 @@
 # HelmRelease app-template (k8s/apps/website/app/helm-release.yaml): a Caddy
 # reverse proxy that serves a static site from the Rook-Ceph RGW bucket
 # `my-bucket`. Public route me.grendel71.net on envoy-external -> Service
-# website:80. Caddyfile listens on `:80` only (443 is declared but unused).
+# website:80 -> pod TCP 8080. Caddyfile listens on `:8080` only.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: website-ingress
   namespace: apps
 spec:
-  # Live: 3 Running pods (website-5c7c976c5d-*).
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: website
       app.kubernetes.io/instance: website
   ingress:
-    # Envoy proxy of the external gateway -> Caddy, TCP 80 only.
+    # Envoy proxy of the external gateway -> Caddy pod, TCP 8080 only.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -25,13 +24,13 @@ spec:
             gateway.envoyproxy.io/owning-gateway-name: envoy-external
       toPorts:
         - ports:
-            - port: "80"
+            - port: "8080"
               protocol: TCP
 ---
 # Egress is provable here and fully restricted: the Caddyfile has exactly one
 # upstream, `reverse_proxy http://rook-ceph-rgw-ceph-objectstore.rook-ceph.svc.cluster.local`
-# (helm-release.yaml), plus DNS to resolve it. `:80` disables Caddy's automatic
-# HTTPS, so there is no ACME or other outbound traffic.
+# (helm-release.yaml), plus DNS to resolve it. `auto_https off` disables Caddy's
+# automatic HTTPS, so there is no ACME or other outbound traffic.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

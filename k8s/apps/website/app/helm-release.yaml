@@ -10,6 +10,10 @@ spec:
     kind: OCIRepository
     name: app-template
   values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 65532
     controllers:
       website:
         replicas: 3
@@ -18,12 +22,21 @@ spec:
           app:
             image:
               repository: caddy
-              tag: 2-alpine
+              tag: 2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 65532
+              runAsGroup: 65532
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+              seccompProfile:
+                type: RuntimeDefault
             ports:
               - name: http
-                containerPort: 80
-              - name: https
-                containerPort: 443
+                containerPort: 8080
             resources:
               requests:
                 memory: 64Mi
@@ -35,8 +48,19 @@ spec:
       caddyfile:
         data:
           Caddyfile: |
-            :80 {
+            {
+                admin off
+                auto_https off
+            }
+
+            :8080 {
                 route {
+                    @unsupportedMethod not method GET HEAD
+                    respond @unsupportedMethod 405
+
+                    @query expression `{http.request.uri.query} != ""`
+                    respond @query 404
+
                     @slash path_regexp slash ^(.*)/+$
                     rewrite @slash /my-bucket{re.slash.1}/index.html
 
@@ -51,6 +75,18 @@ spec:
                 }
             }
     persistence:
+      data:
+        type: emptyDir
+        globalMounts:
+          - path: /data
+      config:
+        type: emptyDir
+        globalMounts:
+          - path: /config
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
       caddyfile:
         type: configMap
         identifier: caddyfile
@@ -63,8 +99,7 @@ spec:
         ports:
           http:
             port: 80
-          https:
-            port: 443
+            targetPort: 8080
     route:
       external:
         annotations:
