@@ -16,6 +16,7 @@ resources:
   - searxng/ks.yaml
   - example-pg/ks.yaml
   - syncthing/ks.yaml
+  - pyload/ks.yaml
   - ai/ks.yaml
   - litellm/ks.yaml
   - lifter/ks.yaml

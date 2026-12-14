@@ -1,0 +1,40 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: pyload
+  namespace: apps
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: pyload-ng
+      version: 11.2.0
+      sourceRef:
+        kind: HelmRepository
+        name: trueforge
+  values:
+    persistence:
+      config:
+        type: pvc
+        existingClaim: pyload-config-pvc
+        mountPath: /config
+      pathdownloads:
+        type: pvc
+        existingClaim: pyload-nfs-pvc
+        subPath: poolshare1/Downloads
+        mountPath: /downloads
+    workload:
+      main:
+        strategy: Recreate
+        podSpec:
+          securityContext:
+            fsGroup: 3000
+          containers:
+            main:
+              fixedEnv:
+                PUID: "3000"
+                TZ: America/New_York
+    service:
+      port9666:
+        enabled: false

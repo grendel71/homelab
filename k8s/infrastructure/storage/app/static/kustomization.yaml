@@ -10,3 +10,4 @@ resources:
   - torrent-nfs.yaml
   - hermes-nfs.yaml
   - syncthing-nfs.yaml
+  - pyload-nfs.yaml
