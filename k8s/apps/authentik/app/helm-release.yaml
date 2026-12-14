@@ -15,7 +15,7 @@ spec:
         namespace: authentik
       interval: 12h
   values:
-    domain: "https://ak.grendel71.net"
+    domain: "https://ak.x.nx8192.win"
     
     authentik:
       error_reporting:

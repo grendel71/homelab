@@ -229,7 +229,7 @@ Live pod counts are Running pods matched by the selector (read-only
 | `payments-platform-ingress` | payments | `name=payments-platform,instance=payments-platform` (2) | Envoy proxies (`envoy-internal`, `envoy-external`) TCP 8000 (live route still on external; move commit `2ecd14d` is not on `main` yet) | n/a (separate policy) | upstream `k8s/httproute.yaml` (backend :8000), chart `service.targetPort: 8000`; live Envoy labels |
 | `payments-platform-egress` | payments | same (2) | n/a | kube-dns :53 UDP/TCP; `payments-db` pods :5432. Everything else denied | upstream NetworkPolicy egress; `DATABASE_URL` secretKeyRef only; `automount: false`; no HTTP client in `app/` |
 | `payments-db-ingress` | payments | `cnpg.io/cluster=payments-db,podRole=instance` (1) | app + migration Job :5432; cnpg operator :8000,:5432; same cluster :5432,:8000 | open | upstream NP egress, `db.yaml`; live DB pod labels |
-| `authentik-server-ingress` | authentik | server (`component=server`) (1) | Envoy `envoy-external` :9000; authentik worker :9000,:9443 (defensive) | open | `httproute.yaml` (authentik-server:80 -> 9000, live endpoints) |
+| `authentik-server-ingress` | authentik | server (`component=server`) (1) | Envoy `envoy-nx` :9000; authentik worker :9000,:9443 (defensive) | open | `httproute.yaml` (authentik-server:80 -> 9000, live endpoints) |
 | `authentik-worker-ingress` | authentik | worker (`component=worker`) (1) | authentik server :9000 (defensive) | open | no Service/consumer found for the worker |
 | `authentik-db-ingress` | authentik | `cnpg.io/cluster=authentik-db` (1) | authentik pods :5432; cnpg operator :8000,:5432; same cluster | open | `helm-release.yaml` (`authentik-db-rw.authentik.svc`), `db.yaml` |
 | `lifter-web-ingress` | lifter | `controller=web` (1) | Envoy `envoy-external` :80 | n/a | `helm-release.yaml` route backend `web:80` |
@@ -259,7 +259,7 @@ matches 0 pods outside a Helm upgrade (it is a hook Job).
 | Egress of jellyfin | Metadata/plugin downloads from the internet; LAN sources (tuners, DLNA) possible via UI config. NFS media is mounted by the kubelet, not by the pod. |
 | Egress of all CNPG DB pods | API server, replication, future backups. |
 | Ingress from other in-cluster clients to jellyfin (sonarr/radarr in `torrent`) | No evidence in git; commented rule in `app/jellyfin.yaml` shows how to add it. |
-| Ingress from in-cluster clients to authentik-server | None in git (no consumer of `authentik-server.authentik.svc`); apps use `ak.grendel71.net` via Cloudflare. |
+| Ingress from in-cluster clients to authentik-server | None in git (no consumer of `authentik-server.authentik.svc`); apps use `ak.x.nx8192.win` via envoy-nx. |
 | flux-system | Existing NetworkPolicies are sufficient (section 1). |
 
 ## 5. Enabling enforcement
@@ -422,7 +422,7 @@ for p in $(kubectl -n kube-system get pods -l k8s-app=cilium -o name); do
 done                                                      # expect nothing for the 4 namespaces below
 curl -sI https://jellyfin.grendel71.net | head -1       # 200/302
 curl -sI https://me.grendel71.net | head -1
-curl -sI https://ak.grendel71.net | head -1
+curl -sI https://ak.x.nx8192.win | head -1
 curl -sI https://lifter.grendel71.net | head -1
 kubectl get clusters.postgresql.cnpg.io -A              # all "healthy"
 flux get kustomizations                                  # no new False entries

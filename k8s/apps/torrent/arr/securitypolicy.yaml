@@ -11,7 +11,7 @@ spec:
       name: sonarr
   oidc:
     provider:
-      issuer: "https://ak.grendel71.net/application/o/arr/"
+      issuer: "https://ak.x.nx8192.win/application/o/arr/"
     clientID: "arr"
     clientSecret:
       name: arr-oidc
@@ -33,7 +33,7 @@ spec:
       name: radarr
   oidc:
     provider:
-      issuer: "https://ak.grendel71.net/application/o/arr/"
+      issuer: "https://ak.x.nx8192.win/application/o/arr/"
     clientID: "arr"
     clientSecret:
       name: arr-oidc
@@ -55,7 +55,7 @@ spec:
       name: prowlarr
   oidc:
     provider:
-      issuer: "https://ak.grendel71.net/application/o/arr/"
+      issuer: "https://ak.x.nx8192.win/application/o/arr/"
     clientID: "arr"
     clientSecret:
       name: arr-oidc

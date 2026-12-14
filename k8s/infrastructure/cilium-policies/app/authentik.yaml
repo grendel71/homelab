@@ -1,7 +1,7 @@
 ---
 # authentik (namespace authentik): server + worker (Helm chart authentik 2026.8.x,
 # k8s/apps/authentik/app/helm-release.yaml) and the CNPG cluster authentik-db.
-# Public route: ak.grendel71.net on envoy-external -> Service authentik-server:80
+# Internal route: ak.x.nx8192.win on envoy-nx -> Service authentik-server:80
 # (k8s/apps/authentik/app/httproute.yaml), which targets the container port
 # `http` = 9000 (live: kubectl get pod -n authentik -o jsonpath ... .ports).
 # No config, outpost, SSO or SMTP setting of authentik is touched here.
@@ -18,7 +18,7 @@ spec:
       app.kubernetes.io/instance: authentik
       app.kubernetes.io/component: server
   ingress:
-    # Envoy proxy of the external gateway -> authentik server, TCP 9000 only.
+    # Envoy proxy of the envoy-nx gateway -> authentik server, TCP 9000 only.
     # 9443 (https) and 9300 (metrics) are not used: the route backend is
     # Service port 80 (-> 9000) and there is no Prometheus in the cluster.
     - fromEndpoints:
@@ -26,7 +26,7 @@ spec:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             app.kubernetes.io/name: envoy
             app.kubernetes.io/component: proxy
-            gateway.envoyproxy.io/owning-gateway-name: envoy-external
+            gateway.envoyproxy.io/owning-gateway-name: envoy-nx
       toPorts:
         - ports:
             - port: "9000"

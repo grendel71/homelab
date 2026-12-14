@@ -10,7 +10,7 @@ spec:
       name: qbittorrent
   oidc:
     provider:
-      issuer: "https://ak.grendel71.net/application/o/qb/"
+      issuer: "https://ak.x.nx8192.win/application/o/qb/"
     clientID: "EbPa0CUFeU0xEIhMQLvUqF9qEU0hKmbfqnILzayF"
     clientSecret:
       name: qbittorrent-oidc
