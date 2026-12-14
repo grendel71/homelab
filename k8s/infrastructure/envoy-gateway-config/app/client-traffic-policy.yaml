@@ -16,7 +16,10 @@ spec:
     # this header. The detected address keys sourceCIDR limits and access logs.
     customHeader:
       name: CF-Connecting-IP
-      failClosed: true
+      # false: LAN clients resolve these hostnames to 192.168.1.67 via split DNS and
+      # reach the gateway without the header; they must keep working (they appear as
+      # the router/NAT address). Revisit when LAN access is routed differently.
+      failClosed: false
   connection:
     connectionLimit:
       # Generous shared ceiling: cloudflared connections carry many visitors.
