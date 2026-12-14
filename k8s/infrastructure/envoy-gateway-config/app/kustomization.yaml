@@ -6,3 +6,4 @@ resources:
   - gateway.yaml
   - certificate.yaml
   - http-to-https-redirect.yaml
+  - client-traffic-policy.yaml

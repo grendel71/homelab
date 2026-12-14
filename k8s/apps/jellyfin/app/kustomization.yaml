@@ -5,3 +5,4 @@ resources:
   - source.yaml
   - helm-release.yaml
   - httproute.yaml
+  - backend-traffic-policy.yaml

@@ -1,0 +1,35 @@
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: jellyfin-external-rate-limit
+  namespace: apps
+spec:
+  # Rollback: delete this policy (and its kustomization entry).
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin-external
+      sectionName: login
+  rateLimit:
+    # Local limits return HTTP 429 by default; each proxy has its own buckets.
+    # One external proxy replica is required for these per-visitor budgets.
+    # Five login attempts per minute per visitor; streaming/native app traffic is unlimited.
+    # sourceCIDR uses the address resolved by the Gateway ClientTrafficPolicy.
+    # https://gateway.envoyproxy.io/v1.8/tasks/traffic/local-rate-limit/
+    local:
+      rules:
+        - clientSelectors:
+            - sourceCIDR:
+                type: Distinct
+                value: "0.0.0.0/0"
+          limit:
+            requests: 5
+            unit: Minute
+        - clientSelectors:
+            - sourceCIDR:
+                type: Distinct
+                value: "::/0"
+          limit:
+            requests: 5
+            unit: Minute

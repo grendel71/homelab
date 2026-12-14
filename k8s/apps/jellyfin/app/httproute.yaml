@@ -14,7 +14,19 @@ spec:
   hostnames:
     - jellyfin.grendel71.net
   rules:
-    - matches:
+    # One match shares the login budget across both authentication endpoints.
+    # The rate-limit policy targets only this named rule; rollback = delete policy.
+    - name: login
+      matches:
+        - path:
+            type: RegularExpression
+            value: '^/Users/(AuthenticateByName|AuthenticateWithQuickConnect)$'
+          method: POST
+      backendRefs:
+        - name: jellyfin
+          port: 8096
+    - name: streaming
+      matches:
         - path:
             type: PathPrefix
             value: /

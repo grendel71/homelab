@@ -1,0 +1,40 @@
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: envoy-external
+  namespace: envoy-gateway-system
+spec:
+  # Rollback: delete this policy (and its kustomization entry).
+  # API reference: https://gateway.envoyproxy.io/v1.8/api/extension_types/
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+  clientIPDetection:
+    # Trust boundary: only cloudflared should reach this Gateway; Cloudflare sets
+    # this header. The detected address keys sourceCIDR limits and access logs.
+    customHeader:
+      name: CF-Connecting-IP
+      failClosed: true
+  connection:
+    connectionLimit:
+      # Generous shared ceiling: cloudflared connections carry many visitors.
+      # No connection/stream lifetime cap: Jellyfin streams may run for hours.
+      value: 4096
+    # Streaming high-water mark, not a body-size cap; retain Envoy's 32 KiB default.
+    # Do not enable full request buffering, which would constrain lifter uploads.
+    bufferLimit: 32Ki
+  timeout:
+    http:
+      # Reclaim unused keepalive connections; active streams are unaffected.
+      idleTimeout: 300s
+      # Allow up to an hour to receive uploads, without limiting response duration.
+      requestReceivedTimeout: 3600s
+      # Allow long transcode starts/pauses; reset only after 15 min with no traffic.
+      streamIdleTimeout: 900s
+  http2:
+    # Retain the default concurrency per tunnel connection for streaming/uploads.
+    maxConcurrentStreams: 100
+  # v1.8 ClientTrafficPolicy has no max request-header-size field: keep Envoy's
+  # default. No body-size cap is imposed on uploads or streaming responses.

@@ -7,3 +7,4 @@ resources:
   - secret-db.yaml
   - secret-app.yaml
   - image.yaml
+  - backend-traffic-policy.yaml
