@@ -17,14 +17,10 @@ spec:
   values:
     domain: "https://v.x.nx8192.win"
 
+    # Legacy Traefik ingress (v.k8s.local.grendel71.net) removed; served by
+    # httproute.yaml on envoy-nx at v.x.nx8192.win.
     ingress:
-      enabled: true
-      hostname: v.k8s.local.grendel71.net
-      class: "traefik-internal"
-      tlsSecret: vaultwarden-tls
-      additionalAnnotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: websecure
-        cert-manager.io/cluster-issuer: "letsencrypt-production"
+      enabled: false
 
     image:
       pullSecrets:

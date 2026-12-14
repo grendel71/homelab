@@ -15,14 +15,16 @@ spec:
         namespace: flux-system
       interval: 12h
   values:
+    # DISABLED (not removed): workloads scaled to 0 and the legacy Traefik ingress
+    # dropped; PVCs/data are kept. To re-enable: replicaCount: 1, pipelines.enabled
+    # and websocket.enabled back to true.
+    replicaCount: 0
+    pipelines:
+      enabled: false
+    websocket:
+      enabled: false
     ingress:
-      enabled: true
-      class: "traefik-internal"
-      annotations:
-        traefik.ingress.kubernetes.io/router.entrypoints: websecure
-        cert-manager.io/cluster-issuer: "letsencrypt-production"
-      host: "open-webui.k8s.local.grendel71.net"
-      tls: true
+      enabled: false
     persistence:
       enabled: true
       size: 2Gi
