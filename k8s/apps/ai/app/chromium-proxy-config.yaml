@@ -1,6 +1,6 @@
 # nginx in front of Chromium's CDP port. Chromium binds the debug port to
 # 127.0.0.1 only and rejects requests whose Host header is not localhost/an IP,
-# so this proxy forwards with Host: localhost and rewrites the advertised
+# so this proxy forwards with Host: localhost:9222 and rewrites the advertised
 # webSocketDebuggerUrl to the Service address.
 server {
     listen 9223;
@@ -8,7 +8,7 @@ server {
     location / {
         proxy_pass http://127.0.0.1:9222;
         proxy_http_version 1.1;
-        proxy_set_header Host localhost;
+        proxy_set_header Host localhost:9222;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Accept-Encoding "";
