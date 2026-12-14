@@ -6,11 +6,11 @@ metadata:
   namespace: kube-system
 spec:
   parentRefs:
-    - name: envoy-internal
+    - name: envoy-nx
       namespace: envoy-gateway-system
       sectionName: websecure
   hostnames:
-    - truenas.internal.grendel71.net
+    - truenas.x.nx8192.win
   rules:
     - matches:
         - path:

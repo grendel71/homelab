@@ -52,8 +52,8 @@ spec:
     route:
       internal:
         hostnames:
-          - prowlarr.internal.grendel71.net
+          - prowlarr.x.nx8192.win
         parentRefs:
-          - name: envoy-internal
+          - name: envoy-nx
             namespace: envoy-gateway-system
             sectionName: websecure

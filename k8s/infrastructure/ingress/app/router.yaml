@@ -6,11 +6,11 @@ metadata:
   namespace: kube-system
 spec:
   parentRefs:
-    - name: envoy-internal
+    - name: envoy-nx
       namespace: envoy-gateway-system
       sectionName: websecure
   hostnames:
-    - router.internal.grendel71.net
+    - router.x.nx8192.win
   rules:
     - matches:
         - path:

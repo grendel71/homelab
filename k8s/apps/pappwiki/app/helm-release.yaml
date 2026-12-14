@@ -52,8 +52,8 @@ spec:
     route:
       internal:
         hostnames:
-          - papp.internal.grendel71.net
+          - papp.x.nx8192.win
         parentRefs:
-          - name: envoy-internal
+          - name: envoy-nx
             namespace: envoy-gateway-system
             sectionName: websecure

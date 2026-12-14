@@ -62,8 +62,8 @@ spec:
     route:
       internal:
         hostnames:
-          - sonarr.internal.grendel71.net
+          - sonarr.x.nx8192.win
         parentRefs:
-          - name: envoy-internal
+          - name: envoy-nx
             namespace: envoy-gateway-system
             sectionName: websecure

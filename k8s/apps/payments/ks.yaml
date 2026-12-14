@@ -22,13 +22,13 @@ spec:
         - op: replace
           path: /spec/parentRefs
           value:
-            - name: envoy-internal
+            - name: envoy-nx
               namespace: envoy-gateway-system
               sectionName: websecure
         - op: replace
           path: /spec/hostnames
           value:
-            - papi.internal.grendel71.net
+            - papi.x.nx8192.win
       target:
         group: gateway.networking.k8s.io
         version: v1

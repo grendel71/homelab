@@ -62,8 +62,8 @@ spec:
     route:
       internal:
         hostnames:
-          - radarr.internal.grendel71.net
+          - radarr.x.nx8192.win
         parentRefs:
-          - name: envoy-internal
+          - name: envoy-nx
             namespace: envoy-gateway-system
             sectionName: websecure

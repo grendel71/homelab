@@ -74,8 +74,8 @@ spec:
     route:
       internal:
         hostnames:
-          - qb.internal.grendel71.net
+          - qb.x.nx8192.win
         parentRefs:
-          - name: envoy-internal
+          - name: envoy-nx
             namespace: envoy-gateway-system
             sectionName: websecure
