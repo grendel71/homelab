@@ -23,11 +23,6 @@ data:
         originRequest:
           originServerName: jellyfin.grendel71.net
 
-      - hostname: "ak.grendel71.net"
-        service: https://192.168.1.67:443
-        originRequest:
-          originServerName: ak.grendel71.net
-
       - hostname: "lifter.grendel71.net"
         service: https://192.168.1.67:443
         originRequest:
