@@ -19,7 +19,7 @@ spec:
     
     authentik:
       error_reporting:
-        enabled: true
+        enabled: false
       postgresql:
         host: authentik-db-rw.authentik.svc
         name: authentik
