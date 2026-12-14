@@ -15,7 +15,7 @@ spec:
     clientID: "arr"
     clientSecret:
       name: arr-oidc
-    redirectURL: "https://sonarr.internal.grendel71.net/oauth2/callback"
+    redirectURL: "https://sonarr.x.nx8192.win/oauth2/callback"
     logoutPath: "/oauth2/logout"
     scopes:
       - profile
@@ -37,7 +37,7 @@ spec:
     clientID: "arr"
     clientSecret:
       name: arr-oidc
-    redirectURL: "https://radarr.internal.grendel71.net/oauth2/callback"
+    redirectURL: "https://radarr.x.nx8192.win/oauth2/callback"
     logoutPath: "/oauth2/logout"
     scopes:
       - profile
@@ -59,7 +59,7 @@ spec:
     clientID: "arr"
     clientSecret:
       name: arr-oidc
-    redirectURL: "https://prowlarr.internal.grendel71.net/oauth2/callback"
+    redirectURL: "https://prowlarr.x.nx8192.win/oauth2/callback"
     logoutPath: "/oauth2/logout"
     scopes:
       - profile

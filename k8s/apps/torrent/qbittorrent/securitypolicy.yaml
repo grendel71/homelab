@@ -14,7 +14,7 @@ spec:
     clientID: "EbPa0CUFeU0xEIhMQLvUqF9qEU0hKmbfqnILzayF"
     clientSecret:
       name: qbittorrent-oidc
-    redirectURL: "https://qb.internal.grendel71.net/oauth2/callback"
+    redirectURL: "https://qb.x.nx8192.win/oauth2/callback"
     logoutPath: "/oauth2/logout"
     scopes:
       - profile
