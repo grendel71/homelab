@@ -33,3 +33,26 @@ spec:
       backendRefs:
         - name: jellyfin
           port: 8096
+---
+# Internal/LAN route on envoy-nx. LAN clients use jellyfin.x.nx8192.win so the
+# public gateway (envoy-external) can later be locked to cloudflared only.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: jellyfin-internal
+  namespace: apps
+spec:
+  parentRefs:
+    - name: envoy-nx
+      namespace: envoy-gateway-system
+      sectionName: websecure
+  hostnames:
+    - jellyfin.x.nx8192.win
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: jellyfin
+          port: 8096
