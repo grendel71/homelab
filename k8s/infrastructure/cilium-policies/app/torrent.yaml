@@ -12,16 +12,16 @@
 #   (qbittorrent's second container is gluetun/VPN; this policy only concerns
 #   the `app` container's webui port 8080, not gluetun's VPN/proxy ports).
 # All four HTTPRoutes (k8s/apps/torrent/{arr,qbittorrent}/) attach only to
-# Gateway envoy-internal (parentRefs, live: kubectl -n torrent get httproute -o yaml):
-#   sonarr.internal.grendel71.net, radarr.internal.grendel71.net,
-#   prowlarr.internal.grendel71.net, qb.internal.grendel71.net.
+# Gateway envoy-nx (parentRefs, live: kubectl -n torrent get httproute -o yaml):
+#   sonarr.x.nx8192.win, radarr.x.nx8192.win,
+#   prowlarr.x.nx8192.win, qb.x.nx8192.win.
 # None of these apps is routed through envoy-external.
 # Live Hubble sample (hubble observe --to-namespace torrent --last 300, read-only,
-# ~2 min window) shows FORWARDED flows from the envoy-internal proxy pod to
+# ~2 min window) shows FORWARDED flows from the envoy-nx proxy pod to
 # radarr:7878, and FORWARDED flows between sonarr/radarr and qbittorrent:8080
 # inside the namespace (the *arr apps call qBittorrent's API to manage
 # downloads). The only cross-namespace source reaching a pod port in scope is
-# envoy-internal; `world` and `coredns` flows seen in the sample are
+# envoy-nx; `world` and `coredns` flows seen in the sample are
 # qbittorrent's own BitTorrent traffic and DNS replies, not inbound to 8989/
 # 7878/9696/8080, so they are outside the scope of this ingress policy. No
 # source from `apps` (e.g. jellyfin) was seen in the sample; see the
@@ -44,7 +44,7 @@ spec:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             app.kubernetes.io/name: envoy
             app.kubernetes.io/component: proxy
-            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+            gateway.envoyproxy.io/owning-gateway-name: envoy-nx
       toPorts:
         - ports:
             - port: "8989"
@@ -76,13 +76,13 @@ spec:
       app.kubernetes.io/instance: radarr
   ingress:
     # Envoy proxy of the internal gateway -> radarr web/API, TCP 7878 only.
-    # Live Hubble sample confirms this flow (envoy-internal -> radarr:7878).
+    # Live Hubble sample confirms this flow (envoy-nx -> radarr:7878).
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             app.kubernetes.io/name: envoy
             app.kubernetes.io/component: proxy
-            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+            gateway.envoyproxy.io/owning-gateway-name: envoy-nx
       toPorts:
         - ports:
             - port: "7878"
@@ -114,7 +114,7 @@ spec:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             app.kubernetes.io/name: envoy
             app.kubernetes.io/component: proxy
-            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+            gateway.envoyproxy.io/owning-gateway-name: envoy-nx
       toPorts:
         - ports:
             - port: "9696"
@@ -142,17 +142,15 @@ spec:
       app.kubernetes.io/instance: qbittorrent
   ingress:
     # Envoy proxy of the internal gateway -> qbittorrent webui, TCP 8080 only.
-    # qBittorrent skips its own login for the envoy-internal proxy pod IP
-    # (QB_AUTH_WHITELIST in k8s/apps/torrent/qbittorrent/helm-release.yaml; the
-    # SSO login is done in Envoy by k8s/apps/torrent/qbittorrent/securitypolicy.yaml).
-    # This rule limits who can reach port 8080, so the whitelisted proxy pod is
-    # the only source outside `torrent` that can use that bypass.
+    # qBittorrent keeps its native login; the envoy-nx proxy reaches the WebUI
+    # after SSO is completed by Envoy in
+    # k8s/apps/torrent/qbittorrent/securitypolicy.yaml.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             app.kubernetes.io/name: envoy
             app.kubernetes.io/component: proxy
-            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+            gateway.envoyproxy.io/owning-gateway-name: envoy-nx
       toPorts:
         - ports:
             - port: "8080"
@@ -168,7 +166,7 @@ spec:
             - port: "8080"
               protocol: TCP
 # NOT allowed (no evidence in git or in the Hubble sample): any source outside
-# `torrent`, other than the envoy-internal proxy pod, reaching any of these
+# `torrent`, other than the envoy-nx proxy pod, reaching any of these
 # four apps. In particular, once audit mode is removed and enforcement is
 # real, a pod in `apps` (e.g. jellyfin, for library-scan notifications sonarr/
 # radarr might be configured to send) would be DROPPED. `app/jellyfin.yaml`

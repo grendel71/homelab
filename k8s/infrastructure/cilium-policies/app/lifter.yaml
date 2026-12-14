@@ -107,8 +107,8 @@ spec:
 #    evaluated, so policy never sees the VIP (192.168.1.67-.72). A destination
 #    CIDR deny therefore does NOT cover a LoadBalancer VIP whose backends are
 #    pods. The proxies behind the internal VIPs are denied by identity instead:
-#      - envoy-internal (.69: router, pve, truenas, dns, s3, rook, hubble, the
-#        *arr apps... on *.internal.grendel71.net), envoy-nx (.71) and tcp-gateway
+#      - envoy-nx (.71: router, pve, truenas, dns, s3, rook, hubble, the
+#        *arr apps... on *.x.nx8192.win), envoy-internal (.69) and tcp-gateway
 #        (.72): Envoy proxy pods in envoy-gateway-system, selected by the
 #        gateway.envoyproxy.io/owning-gateway-name label. Live: 1 Running pod
 #        each (3 together).

@@ -21,6 +21,8 @@ spec:
       app.kubernetes.io/name: payments-platform
       app.kubernetes.io/instance: payments-platform
   ingress:
+    # The payments route moves from envoy-external to envoy-nx in the same
+    # cutover; retain both gateway identities during the transition.
     # Envoy data-plane proxies -> API, TCP 8000 only (containerPort `http`
     # 8000; Service payments-platform 8000, HTTPRoute backendRef port 8000).
     # Evidence: payment-processor k8s/httproute.yaml; labels from live
@@ -43,6 +45,7 @@ spec:
               values:
                 - envoy-internal
                 - envoy-external
+                - envoy-nx
       toPorts:
         - ports:
             - port: "8000"

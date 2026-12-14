@@ -152,8 +152,8 @@ spec:
         enabled: true
       ui:
         enabled: true
-        # Hubble UI is exposed through envoy-internal via
-        # k8s/infrastructure/cilium/routes/httproute.yaml (hubble.internal.grendel71.net),
+        # Hubble UI is exposed through envoy-nx via
+        # k8s/infrastructure/cilium/routes/httproute.yaml (hubble.x.nx8192.win),
         # NOT through the chart's built-in ingress.
 
     # --- Transparent encryption: intentionally OFF in this stage ----------

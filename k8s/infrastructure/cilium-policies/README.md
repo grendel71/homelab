@@ -319,7 +319,7 @@ nothing is dropped.
    (`nixpkgs#hubble` is 1.19.3 in the current channel, a client older than the
    1.20.4 server; the Flow API is stable but watch for flag differences.)
 
-3. The Hubble UI at `https://hubble.internal.grendel71.net` (route in
+3. The Hubble UI at `https://hubble.x.nx8192.win` (route in
    `../cilium/routes/httproute.yaml`): per-namespace service map and flow list
    with a verdict filter, if you prefer a GUI.
 

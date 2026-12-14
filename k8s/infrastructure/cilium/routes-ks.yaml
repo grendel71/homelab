@@ -1,7 +1,7 @@
 ---
 # Hubble UI HTTPRoute, separated from the Cilium HelmRelease Kustomization.
 #
-# Rationale: the HTTPRoute needs the envoy-internal Gateway (and thus the Envoy
+# Rationale: the HTTPRoute needs the envoy-nx Gateway (and thus the Envoy
 # Gateway stack) to exist, but the Cilium HelmRelease Kustomization must stay
 # dependency-free (except `sources`) so the CNI can be installed as early as
 # possible and cannot form a bootstrap cycle (Envoy Gateway needs a pod network
