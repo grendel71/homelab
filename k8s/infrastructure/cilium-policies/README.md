@@ -4,18 +4,13 @@
 > kustomization. Run commands from the repo root inside the dev shell
 > (`direnv allow` / `nix develop`).
 
-**State in git:** the `cilium-policies` Flux Kustomization (`ks.yaml`) has
-`dependsOn: [cilium, namespace]`. `cilium` is `suspend: true`, so this
-Kustomization stays blocked until the Cilium cutover (see
-`../cilium/MIGRATION.md`). Even after it applies, the Cilium HelmRelease sets
-`policyEnforcementMode: never`, so **no policy (CiliumNetworkPolicy or
-Kubernetes NetworkPolicy) is enforced** until the commit described in
-[Enabling enforcement](#5-enabling-enforcement).
-
-The gate is **only** `dependsOn: cilium` (plus the suspended Kustomization it
-points to). Removing that `dependsOn` entry un-gates this Kustomization and
-Flux would apply the CNPs before Cilium (and its CRD) exists, which fails with
-"no matches for kind". Do not remove it.
+**State in git:** `cilium-policies` depends on `[cilium, namespace]`.
+Cilium is active with `policyEnforcementMode: default` and
+`policyAuditMode: true`: L3/L4 policy violations are audited, not dropped.
+Keep these dependencies: the Cilium CRDs must exist before Flux applies CNPs.
+The historical cutover procedure in section 5 describes the earlier transition;
+this change does not enable enforcement. Review audit flows before removing
+`policyAuditMode`.
 
 Note: the gateway IPs in the repo-root `AGENTS.md` are stale. Live
 (`kubectl get svc -A | grep LoadBalancer`, checked read-only): envoy-external
@@ -159,8 +154,9 @@ stay default-allow** (no policy selects them).
   Debugging note: ingress default-deny drops **all** unlisted traffic to the
   selected pods, ICMP included (e.g. `ping` / ICMP-based checks from another
   pod to a selected pod will fail), not only TCP on unlisted ports.
-- **Probes:** never need a rule (local `host` is always allowed by Cilium).
-  No `host` rule is added anywhere.
+- **Probes:** Cilium normally allows the local host implicitly. The tunnel
+  and external gateway explicitly allow their probe ports from `host`; the
+  gateway also allows `remote-node` on its readiness port only.
 - **Databases:** every selected app has its own CNPG cluster. Each DB pod
   (`cnpg.io/cluster=<name>`, `cnpg.io/podRole=instance`, which excludes initdb
   Jobs) accepts: its app pod(s) on 5432; the CNPG operator
@@ -169,10 +165,9 @@ stay default-allow** (no policy selects them).
   (instance manager -> API server, replication, future backups).
 - **Egress** is restricted only where it is provable:
   - `payments-platform`, `website`: exact allow-list (DNS + the one upstream).
-    No `toFQDNs` rule exists anywhere, so DNS is a plain port-53 allow to
-    `k8s-app=kube-dns` and the Cilium DNS proxy (`rules.dns`) is deliberately
-    not engaged. **A future `toFQDNs` rule must add `rules.dns:
-    [{matchPattern: "*"}]` on the DNS rule.**
+    Their DNS is a plain port-53 allow to `k8s-app=kube-dns`.
+  - `cloudflared`: DNS with `rules.dns: [{matchPattern: "*"}]` to engage the
+    DNS proxy, external gateway HTTPS, and Cloudflare FQDNs (section 3.1).
   - `lifter`: LAN/nodes denied, everything else open (see below).
   - `authentik`, `jellyfin`: egress left **open** (destinations are configured
     at runtime in the app, not in git).
@@ -180,8 +175,9 @@ stay default-allow** (no policy selects them).
   `monitoring.coreos.com` CRDs), so no scrape allow is added. Metrics ports
   (authentik 9300, CNPG 9187) stay closed.
 - **No policy selects** pods in `kube-system`, `rook-ceph`, `flux-system`,
-  `cnpg-system`, `metallb-system`, `envoy-gateway-system`, `cilium`, nor any
-  other pod in `apps` than jellyfin and website.
+  `cnpg-system`, `metallb-system`, `cilium`, nor any other pod in `apps` than
+  jellyfin and website. In `envoy-gateway-system` only `envoy-external` proxy
+  pods are selected; the controller and other gateways stay untouched.
 - **LAN/node/internal-proxy deny** (`lifter-egress-deny-lan`): `egressDeny` to `192.168.0.0/16`, entities `host`
   and `remote-node`, and the internal reverse-proxy pods (below), with
   `enableDefaultDeny.egress: false`.
@@ -244,6 +240,14 @@ Live pod counts are Running pods matched by the selector (read-only
 | `prowlarr-ingress` | torrent | `name=prowlarr,instance=prowlarr` (1) | Envoy `envoy-internal` TCP 9696; any pod in `torrent` TCP 9696 | open | `httproute.yaml` (prowlarr:9696, parentRef `envoy-internal`) |
 | `qbittorrent-ingress` | torrent | `name=qbittorrent,instance=qbittorrent` (1) | Envoy `envoy-internal` TCP 8080; any pod in `torrent` TCP 8080 | open | `httproute.yaml` (qbittorrent:8080); live Hubble sample confirms sonarr/radarr -> qbittorrent:8080 |
 
+The following new selectors/ports are verified against manifests and upstream
+v1.8/v1.20 sources, without a live cluster check:
+
+| Policy | Namespace | Selects | Ingress allowed | Egress allowed | Evidence |
+|---|---|---|---|---|---|
+| `external-gateway-ingress` | envoy-gateway-system | `name=envoy,component=proxy,owning-gateway-name=envoy-external` | cloudflared pods TCP 10443; host/remote-node TCP 19003 | open | EG v1.8 port translation and readiness; tunnel origins use HTTPS :443 |
+| `cloudflared` | cloudflared | `name=cloudflared` | host TCP 2000 probes only | kube-dns UDP/TCP 53 with DNS proxy; envoy-external TCP 10443; Cloudflare edge UDP/TCP 7844; API/update TCP 443 | Deployment probes, ConfigMap origins, Cloudflare firewall docs |
+
 Peer selectors verified live: Envoy proxies `external` = 1 pod, `internal` +
 `external` = 2 pods; deny set `internal` + `nx` + `tcp-gateway` = 3 Running
 pods (1 each; a Completed `envoy-nx` pod from an old ReplicaSet is not
@@ -251,12 +255,76 @@ counted); traefik-internal = 1 Running pod; cnpg operator = 1 pod; kube-dns =
 2 Running pods; RGW = 2 pods. The payments migration Job pod selector (used only as a DB-ingress peer)
 matches 0 pods outside a Helm upgrade (it is a hook Job).
 
+### 3.1 Tunnel boundary and visitor-IP anti-spoofing
+
+Only cloudflared pods may enter the external proxy's HTTPS listener. After
+Service DNAT, policy sees the proxy pod identity and TCP **10443**, not the
+LoadBalancer VIP and 443. Envoy Gateway v1.8 shifts privileged listener ports
+by 10000; HTTP 80 maps to 10080. Port 80 is redirect-only and the tunnel uses
+443 exclusively, so **no source is allowed HTTP/10080** by this policy.
+A direct LAN client must therefore be blocked from sending a forged
+`CF-Connecting-IP` header to `192.168.1.67:443`, including through NodePort
+or directly to the proxy pod. This restriction takes effect only after audit
+mode is removed. Trusting visitor-IP headers also requires the accompanying
+Envoy client-IP configuration; these policies alone do not interpret headers.
+
+Readiness/startup/liveness use TCP **19003**, permitted from `host` and
+`remote-node`. TCP 19001 is metrics (no scraper deployed); 19002 is the local
+shutdown manager; admin 19000 binds loopback. No controller-to-proxy ingress
+is needed: the proxy opens xDS connections to controller port 18000. Proxy
+egress stays open for xDS, backend routing, DNS, auth and telemetry. There is
+no API-server webhook on these proxy pods. Cilium's default local-host bypass
+still permits local node traffic; nodes and host-network workloads are trusted.
+Do not broaden the 10443 allow to nodes/world to work around a source-identity
+problem: confirm `externalTrafficPolicy: Local` and observe the actual identity.
+
+Cloudflared allows inbound TCP 2000 only from `host` for kubelet `/ready`
+probes; other pods and LAN clients cannot scrape its metrics. Egress DNS goes
+only to kube-dns, with the DNS proxy observing all query types and responses.
+This lets startup/restart SRV discovery and A/AAAA lookups populate `toFQDNs`
+without pre-seeding IPs. `*.argotunnel.com` covers one label only; explicit
+`region1.v2.argotunnel.com` and `region2.v2.argotunnel.com` entries cover the
+nested SRV targets. Their learned IPs permit TCP/UDP 7844 (HTTP/2 and QUIC).
+TCP 443 is limited to `api.cloudflare.com` and `update.argotunnel.com`.
+DNS permission alone does not allow connections to arbitrary answers. FQDN
+rules filter learned IPs, not HTTP Host or TLS SNI. Cluster DNS and the Cilium
+DNS proxy must be healthy; direct DNS/DoT fallback is intentionally not allowed.
+No US-region or Access JWT validation endpoint is configured; add exact names
+if those features are enabled. Auto-update remains disabled in cloudflared.
+
+Before enforcement, review (using the agent/Relay access in section 5.2):
+
+```bash
+hubble observe --type policy-verdict --namespace cloudflared --last 1000
+hubble observe --type policy-verdict --to-namespace envoy-gateway-system \
+  --to-label gateway.envoyproxy.io/owning-gateway-name=envoy-external --last 1000
+```
+
+In audit mode, unexpected flows show `AUDIT`; this includes deliberate direct
+LAN tests. After enforcement, confirm tunnel HTTPS/10443 and DNS/edge egress
+are forwarded, probe ports stay healthy, and a direct LAN request such as
+`curl --resolve me.grendel71.net:443:192.168.1.67 -H 'CF-Connecting-IP: 203.0.113.9' https://me.grendel71.net/`
+fails to connect with a policy drop at the proxy, while the public hostname through
+Cloudflare works. Check HTTP/80 is also blocked. If the verdict stream lacks
+an expected drop, inspect `hubble observe --verdict DROPPED --last 1000`;
+validate after restarting cloudflared one replica at a time as well as in
+steady state. Do not disable audit until DNS learning, both edge protocols,
+and cloudflared-to-proxy identity/port have been observed successfully.
+
+References checked:
+[Envoy Gateway v1.8 open ports](https://gateway.envoyproxy.io/v1.8/install/install-yaml/),
+[v1.8 listener translation](https://github.com/envoyproxy/gateway/blob/v1.8.0/internal/gatewayapi/listener.go),
+[Cilium 1.20 L3/FQDN rules](https://docs.cilium.io/en/stable/security/policy/layer3/),
+[Cilium v1.20.4 DNS proxy docs](https://github.com/cilium/cilium/blob/v1.20.4/Documentation/security/policy/layer7.rst),
+[Cloudflare firewall requirements](https://developers.cloudflare.com/tunnel/configuration/).
+
 ## 4. Deliberately left open
 
 | What | Why |
 |---|---|
 | Egress of authentik server/worker | SMTP, OAuth/OIDC/SAML/LDAP sources, webhooks, outposts, error reporting are configured in the UI/DB. Not provable from git. |
 | Egress of jellyfin | Metadata/plugin downloads from the internet; LAN sources (tuners, DLNA) possible via UI config. NFS media is mounted by the kubelet, not by the pod. |
+| Egress of envoy-external | xDS, app backends, DNS and configured auth/telemetry; this policy restricts ingress only. |
 | Egress of all CNPG DB pods | API server, replication, future backups. |
 | Ingress from other in-cluster clients to jellyfin (sonarr/radarr in `torrent`) | No evidence in git; commented rule in `app/jellyfin.yaml` shows how to add it. |
 | Ingress from in-cluster clients to authentik-server | None in git (no consumer of `authentik-server.authentik.svc`); apps use `ak.x.nx8192.win` via envoy-nx. |
@@ -264,16 +332,16 @@ matches 0 pods outside a Helm upgrade (it is a hook Job).
 
 ## 5. Enabling enforcement
 
-Nothing here has been run against a live Cilium: at the time of writing the
-cluster still runs Flannel, so the Cilium-side commands below are taken from
-the Cilium v1.20.4 chart, source and docs, not from a live run.
+Historical cutover runbook: the cluster now runs Cilium in audit mode (see
+state above). The new tunnel policies have only been validated offline; run
+the discovery and verification steps before enabling enforcement.
 
 ### 5.1 Prerequisites (read-only)
 
 Run in the dev shell after Cilium is installed and `cilium-policies` is Ready:
 
 ```bash
-kubectl get cnp -A                       # 17 policies; the VALID column must be True for every one
+kubectl get cnp -A                       # 19 policies; the VALID column must be True for every one
 kubectl -n kube-system get cm cilium-config -o yaml \
   | grep -E 'enable-policy|enable-non-default-deny-policies|policy-audit-mode'
 ```
@@ -344,9 +412,12 @@ traffic and records a policy-verdict event with verdict `AUDIT` (printed as
 dropped. In the v1.20.4 datapath (`bpf/lib/policy.h`) any policy error result
 is turned into "allow + audited", which includes explicit `egressDeny` matches,
 so denied destinations of `lifter` are audited too instead of
-dropped. Audit mode documents L3/L4 only (these policies have no L7 rules).
-**Everything is unenforced in this state**, including the upstream payments
-NetworkPolicy; it is a discovery state, not a safe end state.
+dropped. Audit mode documents L3/L4 only; cloudflared also uses an L7 DNS
+proxy rule, so verify DNS resolution separately before enforcement.
+**L3/L4 restrictions are unenforced in this state**, including the upstream
+payments NetworkPolicy; it is a discovery state, not a safe end state. The
+DNS proxy still handles cloudflared lookups; its wildcard DNS rule allows
+all queries to kube-dns.
 
 **Step B: collect and review.** Leave it running long enough to cover
 periodic traffic (a day or more: CNPG operator and backups, Flux, migrations,
@@ -428,8 +499,9 @@ kubectl get clusters.postgresql.cnpg.io -A              # all "healthy"
 flux get kustomizations                                  # no new False entries
 ```
 
-The four namespaces with policies: `payments`, `authentik`,
-`lifter`, `apps` (jellyfin and website pods only).
+Namespaces with policies: `payments`, `authentik`, `lifter`, `apps` (jellyfin
+and website only), `torrent`, `cloudflared`, and `envoy-gateway-system`
+(external proxy only).
 
 ### 5.4 Rollback
 
@@ -444,6 +516,8 @@ kubectl delete cnp -n payments payments-platform-ingress payments-platform-egres
 kubectl delete cnp -n authentik authentik-server-ingress authentik-worker-ingress authentik-db-ingress
 kubectl delete cnp -n lifter lifter-web-ingress lifter-api-ingress lifter-db-ingress lifter-egress-deny-lan
 kubectl delete cnp -n apps jellyfin-ingress website-ingress website-egress
+kubectl delete cnp -n cloudflared cloudflared
+kubectl delete cnp -n envoy-gateway-system external-gateway-ingress
 ```
 
 Caveats:
@@ -480,3 +554,14 @@ is dropped now.
   objects), so review field names by eye.
 - Selector counts taken from live pods (table above). Nothing was applied to the
   cluster.
+
+### P2-B offline validation
+
+- Both the policy directory and repo root render with `kubectl kustomize`
+  inside `nix develop`.
+- All 19 rendered CNPs pass `kubeconform -strict` against the upstream
+  v1.20.4 CRD schema. The two new policies additionally pass a check that
+  rejects unknown nested fields wherever that schema enumerates properties.
+- No cluster commands or applies were run; new selector counts, the live
+  listener/Service ports, source identity through the LoadBalancer, and DNS
+  learning across cloudflared restarts remain enforcement prerequisites.

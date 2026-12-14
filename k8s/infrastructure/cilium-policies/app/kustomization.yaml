@@ -3,7 +3,9 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # One file per workload; see ../README.md for the audit and the policy table.
 # Do NOT add policies that select pods in kube-system, rook-ceph, flux-system,
-# cnpg-system, metallb-system, envoy-gateway-system or the cilium components.
+# cnpg-system, metallb-system or the cilium components. The scoped
+# envoy-external data-plane policy is the exception in envoy-gateway-system;
+# do not select the controller or any other gateway.
 resources:
   - payments.yaml
   - authentik.yaml
@@ -11,3 +13,5 @@ resources:
   - jellyfin.yaml
   - website.yaml
   - torrent.yaml
+  - external-gateway.yaml
+  - cloudflared.yaml

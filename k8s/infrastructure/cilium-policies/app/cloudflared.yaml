@@ -1,0 +1,71 @@
+---
+# ONLY cloudflared pods. Tunnel connections originate here; no inbound tunnel
+# listener exists. Default-deny ingress except kubelet probes on /ready :2000.
+# There is no metrics scraper, so no pod/world ingress to metrics is allowed.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cloudflared
+  namespace: cloudflared
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "2000"
+              protocol: TCP
+  egress:
+    # Intercept DNS through Cilium's DNS proxy to learn toFQDNs IPs, including
+    # after pod restarts. Allow all queries (SRV, TXT, search suffixes, A/AAAA),
+    # but only to cluster DNS; this does NOT allow connections to all answers.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+    # configmap.yaml origins are https://192.168.1.67:443; Cilium Service
+    # translation yields the envoy-external pod identity and TCP 10443.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+            gateway.envoyproxy.io/owning-gateway-name: envoy-external
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    # Cloudflare edge: QUIC (UDP) and HTTP/2 fallback (TCP), both on 7844.
+    # A single '*' does not cross dots: explicitly include the v2 region names
+    # returned by SRV discovery, not just the one-label argotunnel wildcard.
+    - toFQDNs:
+        - matchPattern: "*.argotunnel.com"
+        - matchName: region1.v2.argotunnel.com
+        - matchName: region2.v2.argotunnel.com
+      toPorts:
+        - ports:
+            - port: "7844"
+              protocol: TCP
+            - port: "7844"
+              protocol: UDP
+    # Cloudflare API/update checks; no unrestricted internet TCP 443 allow.
+    # Auto-update is disabled in the tunnel config, so no GitHub download allow.
+    - toFQDNs:
+        - matchName: api.cloudflare.com
+        - matchName: update.argotunnel.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

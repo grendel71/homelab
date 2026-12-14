@@ -1,0 +1,42 @@
+---
+# ONLY the envoy-external data-plane pods, not the controller or other gateways.
+# Cloudflare supplies CF-Connecting-IP; only cloudflared may reach this listener
+# so LAN clients cannot bypass the tunnel and forge a visitor IP header.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: external-gateway-ingress
+  namespace: envoy-gateway-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: envoy
+      app.kubernetes.io/component: proxy
+      gateway.envoyproxy.io/owning-gateway-name: envoy-external
+  ingress:
+    # EG v1.8 maps privileged Service ports to container port +10000:
+    # HTTPS 443 -> 10443. Cilium evaluates the backend port after Service DNAT.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cloudflared
+            app.kubernetes.io/name: cloudflared
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    # EG v1.8 readiness/startup/liveness use 19003 (NOT metrics 19001).
+    # Local kubelet is normally allowed implicitly by allow-localhost=auto;
+    # make probes explicit, including remote-node health checks if needed.
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "19003"
+              protocol: TCP
+# No allow for HTTP 80 -> 10080: redirect-only, not used by the tunnel.
+# No metrics scraper exists; 19001 stays closed to pods/world. Shutdown manager
+# 19002 is used locally by preStop, admin 19000 binds loopback. The API server
+# does not call this proxy; xDS is an OUTBOUND connection to the controller.
+# EGRESS deliberately unrestricted: xDS, app backends, DNS and any configured
+# external-auth/telemetry endpoints must keep working. No egress key here.
