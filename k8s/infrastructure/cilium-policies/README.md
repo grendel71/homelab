@@ -232,6 +232,7 @@ Live pod counts are Running pods matched by the selector (read-only
 | `lifter-api-ingress` | lifter | `controller=api` (1) | lifter web :8000 | n/a | `helm-release.yaml`: "web image proxies /api/ to http://api:8000" |
 | `lifter-db-ingress` | lifter | `cnpg.io/cluster=lifter-db` (1) | api :5432; cnpg operator :8000,:5432; same cluster | open | `PG_HOST=lifter-db-rw`, `PG_PORT=5432` |
 | `lifter-egress-deny-lan` | lifter | `name=lifter,instance=lifter` (2) | n/a | all except `192.168.0.0/16`, `host`, `remote-node`, Envoy proxies `envoy-internal`/`envoy-nx`/`tcp-gateway` (3 pods), traefik-internal (1 pod). Other in-cluster Services stay reachable (section 2) | full container env in `helm-release.yaml` |
+| `chromium-ingress` | ai | `name=chromium,instance=chromium` (1) | hermes pod TCP 9223 (nginx CDP proxy); UI only via port-forward | open | `chromium-helmrelease.yaml` (Service 9222 -> targetPort 9223) |
 | `jellyfin-ingress` | apps | `name=jellyfin,instance=jellyfin` (1) | Envoy `envoy-external` :8096 | open (not restricted) | `httproute.yaml` (jellyfin:8096), live endpoints |
 | `website-ingress` | apps | `name=website,instance=website` (3) | Envoy `envoy-external` :80 | n/a | `helm-release.yaml` route, Caddyfile `:80` |
 | `website-egress` | apps | same (3) | n/a | kube-dns :53; `rook-ceph` pods `app=rook-ceph-rgw,rgw=ceph-objectstore` :8080 only | Caddyfile `reverse_proxy ...rook-ceph-rgw...`; Service 80 -> 8080 live |

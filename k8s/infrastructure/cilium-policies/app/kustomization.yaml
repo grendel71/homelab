@@ -10,6 +10,7 @@ resources:
   - payments.yaml
   - authentik.yaml
   - lifter.yaml
+  - ai.yaml
   - jellyfin.yaml
   - website.yaml
   - torrent.yaml

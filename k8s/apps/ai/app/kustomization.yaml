@@ -6,9 +6,15 @@ resources:
   - rbac.yaml
   - secret-hermes.yaml
   - helmrelease.yaml
+  - chromium-pvc.yaml
+  - secret-chromium.yaml
+  - chromium-helmrelease.yaml
 configMapGenerator:
   - name: hermes-configmap
     files:
       - config.yaml
+  - name: chromium-proxy-configmap
+    files:
+      - default.conf=chromium-proxy-config.yaml
 generatorOptions:
   disableNameSuffixHash: true

@@ -1,0 +1,27 @@
+# ai (namespace ai): hermes + chromium (headed Chromium/KasmVNC browser).
+# HelmRelease app-template (k8s/apps/ai/app/chromium-helmrelease.yaml).
+# Not routed. Hermes drives it over CDP: Service chromium:9222 -> nginx sidecar
+# container port 9223 -> Chromium 127.0.0.1:9222. The KasmVNC UI (3000/3001)
+# is reached only via `kubectl port-forward` (host traffic, always allowed).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: chromium-ingress
+  namespace: ai
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: chromium
+      app.kubernetes.io/instance: chromium
+      app.kubernetes.io/controller: chromium
+  ingress:
+    # hermes -> CDP proxy, TCP 9223 only.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: hermes
+            app.kubernetes.io/instance: hermes
+            app.kubernetes.io/controller: hermes
+      toPorts:
+        - ports:
+            - port: "9223"
+              protocol: TCP

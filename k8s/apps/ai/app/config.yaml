@@ -36,3 +36,9 @@ terminal:
 compression:
   enabled: true
   threshold: 0.50
+
+# Shared headed Chromium (linuxserver/chromium) in the ai namespace, driven over
+# CDP through its nginx proxy. Human takeover: kubectl -n ai port-forward svc/chromium 3000:3000
+browser:
+  cdp_url: "http://chromium.ai.svc.cluster.local:9222"
+  headed: true

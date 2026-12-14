@@ -1,0 +1,106 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: chromium
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    controllers:
+      chromium:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: lscr.io/linuxserver/chromium
+              tag: latest@sha256:669d4cd25ce58f2b06be2fb6db9b2443d338e34f753ef7280b520bd6139727be
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+              # CDP binds 127.0.0.1:9222; the nginx sidecar exposes it.
+              # Non-default profile dir is required for the debug port (Chrome 136+).
+              CHROME_CLI: >-
+                --remote-debugging-port=9222
+                --remote-allow-origins=*
+                --user-data-dir=/config/chromium-profile
+                --disk-cache-dir=/tmp/chromium-cache
+            envFrom:
+              - secretRef:
+                  name: chromium-secret
+            securityContext:
+              allowPrivilegeEscalation: false
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 3000
+                  initialDelaySeconds: 20
+                  periodSeconds: 20
+              readiness: *probe
+            resources:
+              requests:
+                cpu: 100m
+                memory: 1Gi
+              limits:
+                memory: 3Gi
+          proxy:
+            image:
+              repository: docker.io/library/nginx
+              tag: 1.31.11-alpine@sha256:fce2b71d84902b403d4049ba71a7d04131a6f22e9d3229bca6bbd9e9bb367b3e
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+    # Cluster-internal only: no route. Human access via
+    # `kubectl -n ai port-forward svc/chromium 3000:3000`.
+    service:
+      app:
+        controller: chromium
+        ports:
+          http:
+            port: 3000
+          cdp:
+            port: 9222
+            targetPort: 9223
+    persistence:
+      config:
+        existingClaim: chromium
+        advancedMounts:
+          chromium:
+            app:
+              - path: /config
+      shm:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 1Gi
+        advancedMounts:
+          chromium:
+            app:
+              - path: /dev/shm
+      cache:
+        type: emptyDir
+        advancedMounts:
+          chromium:
+            app:
+              - path: /tmp/chromium-cache
+      proxy-config:
+        type: configMap
+        name: chromium-proxy-configmap
+        advancedMounts:
+          chromium:
+            proxy:
+              - path: /etc/nginx/conf.d/default.conf
+                subPath: default.conf
