@@ -11,3 +11,4 @@ resources:
   - hermes-nfs.yaml
   - syncthing-nfs.yaml
   - pyload-nfs.yaml
+  - kiwix-nfs.yaml

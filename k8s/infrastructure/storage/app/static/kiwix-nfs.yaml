@@ -1,0 +1,35 @@
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: kiwix-nfs-pv
+spec:
+  capacity:
+    storage: 4Ti
+  volumeMode: Filesystem
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: slow
+  mountOptions:
+    - hard
+    - nfsvers=4.1
+    - ro
+  nfs:
+    path: /mnt/grendel/subvol-400-disk-0
+    server: 192.168.1.231
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kiwix-nfs-pvc
+  namespace: apps
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: slow
+  volumeName: kiwix-nfs-pv
+  volumeMode: Filesystem
+  resources:
+    requests:
+      storage: 4Ti
