@@ -34,3 +34,23 @@ spec:
           requestRedirect:
             scheme: https
             statusCode: 301
+---
+# HTTP to HTTPS redirect for *.x.nx8192.win (envoy-nx gateway)
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: nx-http-to-https-redirect
+  namespace: envoy-gateway-system
+spec:
+  parentRefs:
+    - name: envoy-nx
+      namespace: envoy-gateway-system
+      sectionName: web
+  hostnames:
+    - "*.x.nx8192.win"
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
