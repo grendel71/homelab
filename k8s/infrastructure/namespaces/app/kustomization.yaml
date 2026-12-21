@@ -16,7 +16,6 @@ resources:
   - rook-ceph.yaml
   - traefik-internal.yaml
   - vaultwarden.yaml
-  - bitwarden.yaml
   - immich.yaml
   - arc.yaml
   - payments.yaml
