@@ -1,0 +1,14 @@
+---
+# /etc/bitwarden: Lite config, keys and data-protection material.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bitwarden-data-pvc
+  namespace: bitwarden
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: replicated-x3-block-store
+  resources:
+    requests:
+      storage: 5Gi

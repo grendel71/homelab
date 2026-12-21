@@ -1,0 +1,57 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bitwarden
+  namespace: bitwarden
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bitwarden
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: bitwarden
+    spec:
+      containers:
+        - name: bitwarden
+          image: ghcr.io/bitwarden/lite:2026.11.3
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: BW_DOMAIN
+              value: bw.x.nx8192.win
+            - name: BW_DB_PROVIDER
+              value: postgresql
+            - name: BW_DB_SERVER
+              valueFrom: {secretKeyRef: {name: bitwarden-postgres-app, key: host}}
+            - name: BW_DB_PORT
+              valueFrom: {secretKeyRef: {name: bitwarden-postgres-app, key: port}}
+            - name: BW_DB_DATABASE
+              valueFrom: {secretKeyRef: {name: bitwarden-postgres-app, key: dbname}}
+            - name: BW_DB_USERNAME
+              valueFrom: {secretKeyRef: {name: bitwarden-postgres-app, key: username}}
+            - name: BW_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: bitwarden-postgres-app, key: password}}
+            - name: BW_INSTALLATION_ID
+              valueFrom: {secretKeyRef: {name: bitwarden-install, key: installation_id}}
+            - name: BW_INSTALLATION_KEY
+              valueFrom: {secretKeyRef: {name: bitwarden-install, key: installation_key}}
+          volumeMounts:
+            - name: data
+              mountPath: /etc/bitwarden
+          readinessProbe:
+            httpGet: {path: /alive, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 1536Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: bitwarden-data-pvc
