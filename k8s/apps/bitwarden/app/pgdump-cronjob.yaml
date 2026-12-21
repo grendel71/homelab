@@ -23,7 +23,7 @@ spec:
                   f=/backup/bitwarden-$(date -u +%Y%m%dT%H%M%SZ).dump
                   pg_dump -Fc -h "$PGHOST" -U "$PGUSER" "$PGDATABASE" -f "$f.tmp"
                   mv "$f.tmp" "$f"
-                  find /backup -name 'bitwarden-*.dump' -mtime +14 -delete
+                  find /backup \( -name 'bitwarden-*.dump' -mtime +14 -o -name 'bitwarden-*.tmp' -mtime +1 \) -delete
                   ls -l /backup
               env:
                 - name: PGHOST
