@@ -1,0 +1,319 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: wrestlestats
+  namespace: wrestlestats
+spec:
+  interval: 30m
+  dependsOn:
+    - name: wrestlestats-redis
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+    controllers:
+      # Ingestion API. It has no login: never give it a route.
+      api:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: bhcr8192.duckdns.org/wrestlestats
+              tag: "0000000000" # {"$imagepolicy": "wrestlestats:wrestlestats-policy:tag"}
+            command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+            envFrom:
+              - configMapRef:
+                  identifier: ingest
+            env:
+              PGPASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: wrestlestats-db-secret
+                    key: password
+            ports:
+              - name: http
+                containerPort: 8000
+            probes:
+              # Not /health: a restart does not repair the database.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: http
+                  periodSeconds: 10
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+              startup:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                memory: 128Mi
+                cpu: 50m
+              limits:
+                memory: 512Mi
+      scheduler:
+        strategy: Recreate
+        initContainers:
+          # Applies schema.sql and the read-only grants. Safe to re-run. It fails
+          # and is retried until the database and the read role exist.
+          migrate:
+            image:
+              repository: bhcr8192.duckdns.org/wrestlestats
+              tag: "0000000000" # {"$imagepolicy": "wrestlestats:wrestlestats-policy:tag"}
+            command: ["python", "-m", "api.migrate"]
+            envFrom:
+              - configMapRef:
+                  identifier: ingest
+            env:
+              PGPASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: wrestlestats-db-secret
+                    key: password
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+        containers:
+          app:
+            image:
+              repository: bhcr8192.duckdns.org/wrestlestats
+              tag: "0000000000" # {"$imagepolicy": "wrestlestats:wrestlestats-policy:tag"}
+            command: ["python", "-m", "api.scheduler"]
+            envFrom:
+              - configMapRef:
+                  identifier: ingest
+            env:
+              PGPASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: wrestlestats-db-secret
+                    key: password
+            # No HTTP port, so the default probes do not apply.
+            probes:
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+              startup:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                memory: 128Mi
+                cpu: 50m
+              limits:
+                memory: 512Mi
+      # More replicas share one pace, so they do not fetch matches faster.
+      worker:
+        strategy: Recreate
+        replicas: 1
+        pod:
+          terminationGracePeriodSeconds: 120 # lets the request in flight finish
+        containers:
+          app:
+            image:
+              repository: bhcr8192.duckdns.org/wrestlestats
+              tag: "0000000000" # {"$imagepolicy": "wrestlestats:wrestlestats-policy:tag"}
+            command: ["python", "-m", "api.worker"]
+            envFrom:
+              - configMapRef:
+                  identifier: ingest
+            env:
+              PGPASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: wrestlestats-db-secret
+                    key: password
+            # No HTTP port, so the default probes do not apply.
+            probes:
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+              startup:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                memory: 128Mi
+                cpu: 50m
+              limits:
+                memory: 512Mi
+      # Read-only API. Browsers reach it through web, so it has no route.
+      query:
+        strategy: RollingUpdate
+        containers:
+          app:
+            image:
+              repository: bhcr8192.duckdns.org/wrestlestats
+              tag: "0000000000" # {"$imagepolicy": "wrestlestats:wrestlestats-policy:tag"}
+            command: ["uvicorn", "api.query:app", "--host", "0.0.0.0", "--port", "8000"]
+            env:
+              # libpq takes the password from PGPASSWORD.
+              READ_DATABASE_URL: postgresql://wrestlestats_read@wrestlestats-db-rw:5432/wrestlestats
+              PGPASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: wrestlestats-db-read
+                    key: password
+            ports:
+              - name: http
+                containerPort: 8000
+            probes:
+              # Not /health: a restart does not repair the database.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: http
+                  periodSeconds: 10
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+              startup:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                memory: 128Mi
+                cpu: 50m
+              limits:
+                memory: 512Mi
+      web:
+        strategy: RollingUpdate
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101 # nginx-unprivileged
+            runAsGroup: 101
+            seccompProfile:
+              type: RuntimeDefault
+        containers:
+          app:
+            image:
+              repository: bhcr8192.duckdns.org/wrestlestats-web
+              tag: "0000000000" # {"$imagepolicy": "wrestlestats:wrestlestats-web-policy:tag"}
+            env:
+              # nginx's resolver does not use search domains: the full name is needed.
+              QUERY_API_URL: http://query.wrestlestats.svc.cluster.local:8000
+            ports:
+              - name: http
+                containerPort: 8080
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+              startup:
+                enabled: false
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                memory: 32Mi
+                cpu: 10m
+              limits:
+                memory: 128Mi
+    configMaps:
+      # Settings of api, scheduler and worker. A change restarts them.
+      ingest:
+        data:
+          # libpq takes the password from PGPASSWORD.
+          DATABASE_URL: postgresql://wrestlestats@wrestlestats-db-rw:5432/wrestlestats
+          REDIS_URL: redis://wrestlestats-redis-external-service:6379/0
+          EGRESS_ID: homelab # one name per public IP
+          MATCH_GAP_SECONDS: "8"
+          BACKFILL_YEARS: "0"
+          AUTO_SYNC_GBS: NJ # daily sync of rosters and events
+    service:
+      api:
+        forceRename: api
+        controller: api
+        ports:
+          http:
+            port: 8000
+      # web proxies /api/ to this name and port.
+      query:
+        forceRename: query
+        controller: query
+        ports:
+          http:
+            port: 8000
+      web:
+        forceRename: web
+        controller: web
+        ports:
+          http:
+            port: 8080
+    route:
+      internal:
+        hostnames:
+          - wrestle.x.nx8192.win
+        parentRefs:
+          - name: envoy-nx
+            namespace: envoy-gateway-system
+            sectionName: websecure
+        rules:
+          - backendRefs:
+              - name: web
+                port: 8080

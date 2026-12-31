@@ -1,0 +1,25 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: wrestlestats-db
+  namespace: wrestlestats
+spec:
+  instances: 1
+  # The app is developed and tested on PostgreSQL 17 (compose.yaml).
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-system-trixie
+  bootstrap:
+    initdb:
+      database: wrestlestats
+      owner: wrestlestats
+      secret:
+        name: wrestlestats-db-secret
+  managed:
+    roles:
+      # Used by the query API. api.migrate gives it SELECT on the tables it serves.
+      - name: wrestlestats_read
+        login: true
+        passwordSecret:
+          name: wrestlestats-db-read
+  storage:
+    size: 5Gi
+    storageClass: replicated-x3-block-store

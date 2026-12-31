@@ -1,0 +1,29 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: wrestlestats
+  namespace: flux-system
+spec:
+  targetNamespace: wrestlestats
+  interval: 10m
+  path: ./k8s/apps/wrestlestats/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  components:
+    - ../../../common/all-namespaces
+  dependsOn:
+    - name: namespace
+    - name: sources
+    - name: cloudnative-pg
+    - name: storage
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  timeout: 5m
+  # Not true: a registry outage would then fail this Kustomization through the
+  # ImageRepository objects, although the app runs.
+  wait: false

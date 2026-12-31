@@ -21,3 +21,4 @@ resources:
   - ai/ks.yaml
   - litellm/ks.yaml
   - lifter/ks.yaml
+  - wrestlestats/ks.yaml
