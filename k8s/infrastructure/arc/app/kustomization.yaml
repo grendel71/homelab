@@ -4,3 +4,4 @@ resources:
   - scale-set-site.yaml
   - scale-set-bw.yaml
   - scale-set-lifter.yaml
+  - scale-set-wrestlestats.yaml
