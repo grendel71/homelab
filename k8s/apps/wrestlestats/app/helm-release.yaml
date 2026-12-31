@@ -234,7 +234,7 @@ spec:
           app:
             image:
               repository: bhcr8192.duckdns.org/wrestlestats-web
-              tag: "1798691518" # {"$imagepolicy": "wrestlestats:wrestlestats-web-policy:tag"}
+              tag: "1798692364" # {"$imagepolicy": "wrestlestats:wrestlestats-web-policy:tag"}
             env:
               # nginx's resolver does not use search domains: the full name is needed.
               QUERY_API_URL: http://query.wrestlestats.svc.cluster.local:8000
