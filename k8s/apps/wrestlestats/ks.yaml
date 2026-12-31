@@ -23,6 +23,11 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: wrestlestats
+      namespace: wrestlestats
   timeout: 5m
   # Not true: a registry outage would then fail this Kustomization through the
   # ImageRepository objects, although the app runs.
