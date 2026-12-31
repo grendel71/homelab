@@ -31,6 +31,12 @@ The shellHook also sets the Talos API endpoint and the default node list from `C
 
 Verify with `kubectl get nodes -o wide`. This table can go stale.
 
+Other VMs:
+
+| VM | IP | Notes |
+|---|---|---|
+| 102 `registry` on `pve` (192.168.1.171) | 192.168.1.216 | Container registry, hostname `bhcr8192.duckdns.org` (used by the ARC runners as `REGISTRY`). No guest agent; MAC `bc:24:11:46:d2:f5`. |
+
 ## Project layout
 
 | Path | Purpose |
