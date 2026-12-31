@@ -54,7 +54,7 @@
               # NODE_IPS are the real node addresses (excluding the VIP).
               export CONTROL_PLANE_IPS="192.168.1.100"
               export CONTROL_PLANE_NODE_IPS="192.168.1.145 192.168.1.176 192.168.1.154"
-              export WORKER_IPS="192.168.1.103 192.168.1.215 192.168.1.144 192.168.1.233"
+              export WORKER_IPS="192.168.1.103 192.168.1.215 192.168.1.144 192.168.1.233 192.168.1.157"
 
               # Used by some scripts/tools (Kubernetes API endpoint, not Talos API).
               export ENDPOINT="https://192.168.1.100:6443"

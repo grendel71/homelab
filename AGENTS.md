@@ -27,6 +27,7 @@ The shellHook also sets the Talos API endpoint and the default node list from `C
 | talos-i4x-2pd | worker | 192.168.1.215 |
 | talos-uxk-0na | worker | 192.168.1.144 |
 | talos-xyn-p5v | worker | 192.168.1.233 |
+| talos-gpu-01 | worker | 192.168.1.157 (VM 301 on `workstation` 192.168.1.156; 2× GTX 1070 by PCI passthrough (q35, ACS override on the host), 12 GiB RAM, NVIDIA factory image `af8eb82…`, labels `grendel2/node-type=gpu` (Talos config) and `node-role.kubernetes.io/gpu` (kubectl), joined 2026-12-31) |
 
 Verify with `kubectl get nodes -o wide`. This table can go stale.
 
@@ -55,6 +56,9 @@ Terraform was removed (commit `e8c54a6`). Nodes are no longer provisioned from t
 - Check the current versions with `kubectl get nodes -o wide`.
 - Factory images (system extensions, such as NVIDIA or cloud-init) come from [factory.talos.dev](https://factory.talos.dev). Regenerate the hash if you change the extensions.
 - NVIDIA workers need **both** a factory image (NVIDIA drivers) **and** `talos-infra/gpu-worker-patch.yaml`, which loads the kernel modules (`nvidia`, `nvidia_uvm`, `nvidia_drm`, `nvidia_modeset`).
+- NVIDIA workers use schematic `af8eb82417d3deaa94d2ef19c3b590b0dac1b2549d0b9b35b3da2bc325de75f7` (`nonfree-kmod-nvidia-lts` + `nvidia-container-toolkit-lts`, 580 branch) with `metal-installer`. Pascal (GTX 10xx) needs the 580 branch: never `-production` or `nvidia-open-*`.
+- GPU time-slicing (`k8s/infrastructure/nvidia-operator/app/time-slicing.yaml`, `replicas: 4`) makes a node advertise 4× its physical GPUs as `nvidia.com/gpu`; the real count is the label `nvidia.com/gpu.count`.
+- `talos-gpu-01` config: `talos-infra/workernvidia.yaml` + `gpu-worker-patch.yaml` + `patch-gpu-01-vm.yaml` + `patch-gpu-01-hostname.yaml` → `talos-gpu-01.yaml`. `workernvidia.yaml` lacks `cluster.proxy.disabled: true` and uses `nocloud-installer`; the node patch fixes both.
 - Per-node overrides (etcd subnet, `nodeIP`) are applied with `talosctl apply-config --patch @file` or `talosctl patch mc`.
 - Changing the cluster name requires regenerating all machine configs.
 
@@ -194,7 +198,7 @@ Runners use GitHub's **runner scale sets** (chart `0.15.0`). The legacy `summerw
 ## Common gotchas
 
 - `ks.yaml` and `kustomization.yaml` files are Flux entrypoints. Edits inside a directory have no effect if the parent kustomization does not include it. New apps must be added to `k8s/apps/kustomization.yaml`.
-- GPU workloads (Open WebUI) need the NVIDIA operator (`k8s/infrastructure/nvidia-operator`) and nodes with the NVIDIA factory image and the kernel module patch.
+- GPU workloads (Jellyfin) need the NVIDIA operator (`k8s/infrastructure/nvidia-operator`) and nodes with the NVIDIA factory image and the kernel module patch.
 - Kustomizations that fail do not block the rest of Flux. Check `flux get kustomizations` for `False` entries.
 - Velero does **not** back up etcd. etcd has its own CronJob. See [Backups](#backups).
 - A new `HelmRelease` health check in a `ks.yaml` must use the **`targetNamespace`** of that Kustomization, not the app's name (the `searxng` check pointed at the wrong namespace and failed for months).
