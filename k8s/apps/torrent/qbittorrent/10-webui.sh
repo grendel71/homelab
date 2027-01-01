@@ -52,7 +52,22 @@ else
   set_pref WebUI AuthSubnetWhitelistEnabled false
 fi
 
+# Watched folder: torrents dropped in /watch are added and saved to /downloads.
+# This file is owned by git: watched folders added in the web UI are lost on restart.
+WATCH_CONF="$(dirname "$CONF")/watched_folders.json"
+cat > "$WATCH_CONF" <<'EOF'
+{
+    "/watch": {
+        "add_torrent_params": {
+            "save_path": "/downloads",
+            "use_auto_tmm": false
+        },
+        "recursive": false
+    }
+}
+EOF
+
 if [ "$(id -u)" = 0 ]; then
-  chown 1000:1000 "$CONF"
+  chown 1000:1000 "$CONF" "$WATCH_CONF"
 fi
 echo "[10-webui] preferences set (whitelist: ${QB_AUTH_WHITELIST:-off})"

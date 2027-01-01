@@ -52,6 +52,13 @@ spec:
         globalMounts:
           - path: /downloads
             subPath: qb/downloads
+      # Drop folder: qBittorrent adds every .torrent/.magnet found here, then deletes the file.
+      # UID 1000 needs write access to the directory. Configured by 10-webui.sh.
+      watch:
+        existingClaim: torrent-nfs-pvc
+        globalMounts:
+          - path: /watch
+            subPath: qb/Torrents
       init-scripts:
         type: configMap
         name: qbittorrent-init-scripts
