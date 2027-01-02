@@ -142,9 +142,7 @@ spec:
       app.kubernetes.io/instance: qbittorrent
   ingress:
     # Envoy proxy of the internal gateway -> qbittorrent webui, TCP 8080 only.
-    # qBittorrent keeps its native login; the envoy-nx proxy reaches the WebUI
-    # after SSO is completed by Envoy in
-    # k8s/apps/torrent/qbittorrent/securitypolicy.yaml.
+    # No SSO in front of it; qBittorrent's native WebUI login protects it.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system

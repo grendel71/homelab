@@ -4,8 +4,6 @@ kind: Kustomization
 resources:
   - helm-release.yaml
   - pvc.yaml
-  - secret-oidc.yaml
-  - securitypolicy.yaml
 configMapGenerator:
   - name: qbittorrent-init-scripts
     files:

@@ -44,7 +44,8 @@ done
 set_pref WebUI AlternativeUIEnabled true
 set_pref WebUI RootFolder /vuetorrent
 
-# Skip qBittorrent's own login for clients in this subnet (Envoy, after SSO).
+# Skip qBittorrent's own login for clients in this subnet. Leave QB_AUTH_WHITELIST
+# unset: there is no SSO in front of the WebUI, so a whitelist would disable all auth.
 if [ -n "${QB_AUTH_WHITELIST:-}" ]; then
   set_pref WebUI AuthSubnetWhitelistEnabled true
   set_pref WebUI AuthSubnetWhitelist "${QB_AUTH_WHITELIST}"
