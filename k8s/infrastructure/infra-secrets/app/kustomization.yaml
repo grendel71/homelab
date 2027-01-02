@@ -12,3 +12,4 @@ resources:
   - secret-airvpn.yaml
   - secret-etcd-backup-talosconfig.yaml
   - secret-etcd-backup-s3.yaml
+  - secret-priv-auth.yaml

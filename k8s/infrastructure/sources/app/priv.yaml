@@ -1,0 +1,14 @@
+---
+# Private repo (grendel71/priv). Read-only deploy key in infra-secrets.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: priv
+  namespace: flux-system
+spec:
+  interval: 5m
+  url: ssh://git@github.com/grendel71/priv
+  ref:
+    branch: main
+  secretRef:
+    name: priv-auth

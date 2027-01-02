@@ -22,3 +22,4 @@ resources:
   - litellm/ks.yaml
   - lifter/ks.yaml
   - wrestlestats/ks.yaml
+  - priv/ks.yaml
