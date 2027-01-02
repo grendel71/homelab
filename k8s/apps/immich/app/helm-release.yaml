@@ -49,12 +49,6 @@ spec:
               image:
                 repository: ghcr.io/immich-app/immich-server
                 pullPolicy: IfNotPresent
-              resources:
-                requests:
-                  cpu: 200m
-                  memory: 1Gi
-                limits:
-                  memory: 3Gi
       ingress:
         main:
           enabled: false
