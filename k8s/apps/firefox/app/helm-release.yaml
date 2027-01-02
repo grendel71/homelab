@@ -18,6 +18,12 @@ spec:
             image:
               repository: lscr.io/linuxserver/firefox
               tag: latest
+            resources:
+              requests:
+                cpu: 100m
+                memory: 768Mi
+              limits:
+                memory: 2Gi
             ports:
               - name: http
                 containerPort: 3000

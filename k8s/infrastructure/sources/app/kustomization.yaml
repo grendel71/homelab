@@ -24,4 +24,3 @@ resources:
   - searxng.yaml
   - redis.yaml
   - litellm.yaml
-  - priv.yaml
